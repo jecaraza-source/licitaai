@@ -6,6 +6,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Markdown } from "@/components/ui/markdown";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReferenciaLegalFuente } from "@/types";
 
@@ -89,7 +90,7 @@ export function PreguntasIaCard() {
 
         {respuesta && (
           <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
-            <p className="text-sm whitespace-pre-wrap">{respuesta}</p>
+            <Markdown texto={respuesta} className="text-sm" />
 
             {fuentes.length > 0 && (
               <div className="flex flex-col gap-2 border-t pt-3">
