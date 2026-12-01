@@ -3316,7 +3316,6 @@ export type Database = {
         Args: { p_token: string }
         Returns: {
           email: string
-          organizacion_id: string
           organizacion_nombre: string
           rol_jerarquico: string
           valido: boolean
