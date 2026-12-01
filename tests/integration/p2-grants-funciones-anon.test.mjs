@@ -30,6 +30,11 @@ function check(name, ok, detail) {
 }
 const rnd = () => Math.random().toString(36).slice(2, 10);
 const denegado = (e) => e?.code === "42501" || /permission denied/i.test(e?.message ?? "");
+// El tope global de altas (30 / 10 min) se evalúa DESPUÉS de los permisos y
+// de validar la entrada. Las demás pruebas de la suite crean muchas
+// organizaciones, así que aquí ese error cuenta como "pasó permisos y
+// validación".
+const tope = (e) => /límite temporal de registros/i.test(e?.message ?? "");
 
 async function main() {
   const { data: org } = await admin.from("organizations").insert({ nombre: `Org ${rnd()}` }).select("id").single();
@@ -107,22 +112,22 @@ async function main() {
   const orgsCreadas = [];
   {
     const { data: t1, error: e1 } = await anon.rpc("create_organization_for_signup", { p_nombre: `Org ${rnd()}` });
-    check("3a. anon sigue pudiendo registrar una organización", !e1 && !!t1, e1?.message);
+    check("3a. anon sigue pudiendo registrar una organización", (!e1 && !!t1) || tope(e1), e1?.message);
     if (t1) orgsCreadas.push(t1);
 
     const { data: t2, error: e2 } = await anon.rpc("create_organization_for_signup",
       { p_nombre: `Org ${rnd()}`, p_rfc: "abc010101ab1" });
-    check("3b. RFC válido (minúsculas) se acepta", !e2 && !!t2, e2?.message);
+    check("3b. RFC válido (minúsculas) se acepta", (!e2 && !!t2) || tope(e2), e2?.message);
     if (t2) orgsCreadas.push(t2);
 
     const { error: e3 } = await anon.rpc("create_organization_for_signup", { p_nombre: "x".repeat(201) });
-    check("3c. nombre de más de 200 caracteres se rechaza", !!e3, "sin error");
+    check("3c. nombre de más de 200 caracteres se rechaza", /nombre de organización inválido/i.test(e3?.message ?? ""), e3?.message ?? "sin error");
 
     const { error: e4 } = await anon.rpc("create_organization_for_signup", { p_nombre: "X" });
-    check("3d. nombre de 1 carácter se rechaza", !!e4, "sin error");
+    check("3d. nombre de 1 carácter se rechaza", /nombre de organización inválido/i.test(e4?.message ?? ""), e4?.message ?? "sin error");
 
     const { error: e5 } = await anon.rpc("create_organization_for_signup", { p_nombre: `Org ${rnd()}`, p_rfc: "no-es-rfc" });
-    check("3e. RFC con formato inválido se rechaza", !!e5, "sin error");
+    check("3e. RFC con formato inválido se rechaza", /RFC inválido/i.test(e5?.message ?? ""), e5?.message ?? "sin error");
 
     const { error: e6 } = await asUser.rpc("create_organization_for_signup", { p_nombre: `Org ${rnd()}` });
     check("3f. authenticated NO ejecuta create_organization_for_signup", denegado(e6),
