@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Markdown } from "@/components/ui/markdown";
 import { Textarea } from "@/components/ui/textarea";
 
 interface Mensaje {
@@ -57,8 +58,8 @@ export function ChatDocumento({ licitacionId }: { licitacionId: string }) {
                 <div className="self-end rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
                   {m.pregunta}
                 </div>
-                <div className="self-start rounded-lg bg-muted px-3 py-2 text-sm">
-                  <p className="whitespace-pre-wrap">{m.respuesta}</p>
+                <div className="min-w-0 max-w-full self-start rounded-lg bg-muted px-3 py-2 text-sm">
+                  <Markdown texto={m.respuesta} />
                   {m.referencias.length > 0 && (
                     <details className="mt-2 text-xs text-muted-foreground">
                       <summary className="cursor-pointer">
