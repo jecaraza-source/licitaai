@@ -25,6 +25,7 @@ import { withRetry } from "../retry.ts";
 import { conBreaker } from "../circuit-breaker.ts";
 import { conGuardia } from "../ai-guard.ts";
 import { contenidoCoincideConNombre } from "../file-validation.ts";
+import { descargarDocumentoLicitacion } from "../documento-storage.ts";
 import { ErrorNoReintentable, type JobContext, type StepResult } from "../job-runner.ts";
 import { resolverModelo } from "../modelo-politica.ts";
 import { isEnabled } from "../flags.ts";
@@ -184,10 +185,8 @@ async function stepExtraer(ctx: JobContext): Promise<StepResult> {
   const doc = await cargarDocumento(ctx, id);
 
   await ctx.reportarProgreso(5, "descargando documento");
-  const { data: archivo, error: dlErr } = await ctx.service.storage
-    .from("documentos-originales")
-    .download(doc.storage_path);
-  if (dlErr || !archivo) throw new Error(`No se pudo descargar el archivo: ${dlErr?.message}`);
+  // documentos-originales o documentos-requeridos (ver documento-storage.ts).
+  const { archivo } = await descargarDocumentoLicitacion(ctx.service, doc.storage_path);
 
   const buffer = new Uint8Array(await archivo.arrayBuffer());
 
