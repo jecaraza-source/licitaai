@@ -10,6 +10,7 @@ import {
   aplicarFiltrosAQuery,
   destinoDeEnlace,
   esRutaActiva,
+  hrefListaPorEstado,
   grupoDePestana,
   hrefPestana,
   parseFiltrosLista,
@@ -38,8 +39,10 @@ check("parsePestana: sin parámetro → pestaña inicial", parsePestana(null) ==
 check("parsePestana: valor desconocido o malicioso → pestaña inicial", ["", "nada", "../x", "<script>", "LIBERACION"].every((v) => parsePestana(v) === PESTANA_INICIAL));
 check("hrefPestana lleva ?tab= salvo en la inicial", hrefPestana("abc", "liberacion") === "/licitaciones/abc?tab=liberacion" && hrefPestana("abc", "resumen") === "/licitaciones/abc");
 check("hrefPestana normaliza una pestaña inválida", hrefPestana("abc", "inventada") === "/licitaciones/abc");
-check("grupoDePestana: Liberación pertenece a Proceso", grupoDePestana("liberacion").label === "Proceso");
+check("grupoDePestana: Liberación pertenece a Revisión y envío", grupoDePestana("liberacion").label === "Revisión y envío");
 check("grupoDePestana: desconocida cae en el primer grupo", grupoDePestana("x").label === GRUPOS_PESTANAS[0].label);
+check("grupoDePestana: Partidas y Junta pertenecen a Análisis", grupoDePestana("partidas").label === "Análisis" && grupoDePestana("junta").label === "Análisis");
+check("grupoDePestana: Seguimiento es su propio grupo", grupoDePestana("seguimiento").label === "Seguimiento" && grupoDePestana("seguimiento").tabs.length === 1);
 check("todo grupo tiene al menos una pestaña", GRUPOS_PESTANAS.every((g) => g.tabs.length >= 1));
 
 // --- barra lateral ---
@@ -79,6 +82,11 @@ check("enlace a otra página de la app → ruta con query y ancla", JSON.stringi
 check("enlace absoluto al mismo origen se trata como ruta", JSON.stringify(destinoDeEnlace("https://app.test/dashboard", aqui)) === JSON.stringify({ tipo: "ruta", href: "/dashboard" }));
 check("enlace a otro sitio no se intercepta", destinoDeEnlace("https://otro.test/licitaciones/abc", aqui) === null);
 check("href inválido no rompe", destinoDeEnlace("http://", aqui) === null);
+
+// --- hrefListaPorEstado: tarjetas y gráfica del dashboard llevan a la lista filtrada ---
+check("enlace a la lista por estado", hrefListaPorEstado("PREPARACION") === "/licitaciones?estado=PREPARACION");
+check("el enlace se lee de vuelta con los mismos filtros", parseFiltrosLista(new URLSearchParams(hrefListaPorEstado("ENVIADA").split("?")[1])).estadoLicitacion === "ENVIADA");
+check("un estado inexistente cae en la lista sin filtro", hrefListaPorEstado("HACKEADA") === "/licitaciones");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

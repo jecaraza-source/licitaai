@@ -14,6 +14,7 @@ import { authenticate, jsonError, registrarUsoIA, requireDocumentoById } from ".
 import { resolverModelo } from "../_shared/modelo-politica.ts";
 import { contenidoCoincideConNombre } from "../_shared/file-validation.ts";
 import { conGuardia } from "../_shared/ai-guard.ts";
+import { descargarDocumentoLicitacion } from "../_shared/documento-storage.ts";
 
 const CHARS_POR_CHUNK = 4000; // ~1000 tokens en español/inglés
 const OVERLAP_CHARS = 800; // ~200 tokens
@@ -97,13 +98,9 @@ Deno.serve(async (req) => {
     const supabase = ctx.service;
     const modeloIA = await resolverModelo(supabase, ctx.organizationId, "claude-sonnet-5");
 
-    const { data: archivo, error: downloadError } = await supabase.storage
-      .from("documentos-originales")
-      .download(documento.storage_path);
-
-    if (downloadError || !archivo) {
-      throw new Error(`No se pudo descargar el archivo: ${downloadError?.message}`);
-    }
+    // El archivo puede estar en documentos-originales o en
+    // documentos-requeridos (carga contra un requisito del checklist).
+    const { archivo } = await descargarDocumentoLicitacion(supabase, documento.storage_path);
 
     const arrayBuffer = await archivo.arrayBuffer();
     const buffer = new Uint8Array(arrayBuffer);
