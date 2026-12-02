@@ -18,6 +18,8 @@ import {
   CambiosSinGuardarContext,
   useAlmacenCambios,
 } from "@/components/licitaciones/cambios-sin-guardar";
+import { useGateLicitacion } from "@/components/licitaciones/gate-licitacion";
+import { pendientesPorGrupo, pendientesPorPestana } from "@/lib/siguiente-paso";
 import {
   GRUPOS_PESTANAS,
   PESTANA_INICIAL,
@@ -26,6 +28,32 @@ import {
   parsePestana,
   type DestinoSalida,
 } from "@/lib/navegacion";
+
+// Cuántos pendientes de la compuerta de liberación hay detrás de una pestaña o
+// grupo; el número se dice también a lectores de pantalla.
+function InsigniaPendientes({ n, sobreAcento = false }: { n: number; sobreAcento?: boolean }) {
+  if (n <= 0) return null;
+  return (
+    <span
+      className={cn(
+        "ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums",
+        sobreAcento ? "bg-primary-foreground/25 text-primary-foreground" : "bg-destructive/15 text-destructive",
+      )}
+    >
+      {n}
+      <span className="sr-only"> pendientes</span>
+    </span>
+  );
+}
+
+// En pantallas angostas las dos barras se desplazan en horizontal; si se llega
+// por un enlace a una sección lejana, la activa quedaría fuera de la vista.
+// Esto la centra dentro de su barra, sin mover la página en vertical.
+function centrarActivo(barra: HTMLElement | null) {
+  const activo = barra?.querySelector<HTMLElement>('[aria-current="true"], [data-active]');
+  if (!barra || !activo) return;
+  barra.scrollLeft = Math.max(0, activo.offsetLeft - (barra.clientWidth - activo.offsetWidth) / 2);
+}
 
 // La pestaña activa se refleja en la URL (`?tab=liberacion`): recargar o volver
 // atrás no pierde el lugar, y cualquier aviso puede enlazar a una pestaña.
@@ -43,6 +71,9 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const almacen = useAlmacenCambios();
+  const { pasos } = useGateLicitacion();
+  const pendientesGrupo = pendientesPorGrupo(pasos);
+  const pendientesTab = pendientesPorPestana(pasos);
   const [pendiente, setPendiente] = useState<DestinoSalida | null>(null);
   const tabEnUrl = parsePestana(searchParams.get("tab"));
   const [tab, setTab] = useState(tabEnUrl);
@@ -52,6 +83,15 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
     setTab(tabEnUrl);
   }
   const grupoActivo = grupoDePestana(tab);
+  const barraGrupos = useRef<HTMLElement>(null);
+  const barraPestanas = useRef<HTMLDivElement>(null);
+  // Las insignias de pendientes llegan después (se leen de la compuerta) y
+  // ensanchan las barras, así que también se recentra cuando sus cuentas cambian.
+  const firmaPendientes = JSON.stringify([pendientesGrupo, pendientesTab]);
+  useEffect(() => {
+    centrarActivo(barraGrupos.current);
+    centrarActivo(barraPestanas.current);
+  }, [tab, firmaPendientes]);
 
   // El clic de un enlace se atiende en captura, antes que el router de Next:
   // la ref evita re-suscribir el listener en cada cambio de pestaña.
@@ -116,8 +156,8 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
     <CambiosSinGuardarContext.Provider value={almacen}>
       <Tabs value={tab} onValueChange={(v) => typeof v === "string" && pedirIrA(v)}>
         <div className="flex flex-col gap-1.5">
-          <nav aria-label="Secciones de la licitación" className="-mx-1 overflow-x-auto px-1 pb-1">
-            <div className="flex w-max gap-1 rounded-lg bg-muted p-[3px]">
+          <nav ref={barraGrupos} aria-label="Secciones de la licitación" className="relative -mx-1 overflow-x-auto px-1 pb-1">
+            <div className="flex w-max gap-1 rounded-xl bg-muted/90 p-1 ring-1 ring-inset ring-foreground/[0.05]">
               {GRUPOS_PESTANAS.map((grupo) => {
                 const activo = grupo === grupoActivo;
                 return (
@@ -127,13 +167,14 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
                     aria-current={activo ? "true" : undefined}
                     onClick={() => pedirIrA(grupo.tabs[0].value)}
                     className={cn(
-                      "whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-[background,color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       activo
-                        ? "scale-[1.03] bg-primary text-primary-foreground shadow-md"
-                        : "text-muted-foreground hover:text-foreground",
+                        ? "bg-card text-primary shadow-[0_1px_2px_rgb(16_40_28/0.14),0_0_0_1px_var(--border)]"
+                        : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
                     )}
                   >
                     {grupo.label}
+                    <InsigniaPendientes n={pendientesGrupo[grupo.label] ?? 0} />
                   </button>
                 );
               })}
@@ -143,7 +184,7 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
           {/* Segundo nivel: pestañas reales (role="tab", aria-selected y flechas
               del teclado). Si el grupo tiene una sola, la lista queda oculta a la
               vista pero presente, para que el panel siga etiquetado. */}
-          <div className="-mx-1 overflow-x-auto px-1">
+          <div ref={barraPestanas} className="relative -mx-1 overflow-x-auto px-1">
             <TabsPrimitive.List
               aria-label={grupoActivo.label}
               className={cn("flex w-max gap-3", grupoActivo.tabs.length > 1 ? "border-b" : "sr-only")}
@@ -155,6 +196,7 @@ export function LicitacionTabsNav({ children }: { children: ReactNode }) {
                   className="-mb-px whitespace-nowrap border-b-2 border-transparent px-1 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:border-primary data-active:font-semibold data-active:text-primary"
                 >
                   {t.label}
+                  <InsigniaPendientes n={pendientesTab[t.value] ?? 0} />
                 </TabsPrimitive.Tab>
               ))}
             </TabsPrimitive.List>

@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, FileStack, LayoutDashboard, PlusCircle, Scale, Settings, Users } from "lucide-react";
+import { Activity, FileStack, LayoutDashboard, Mail, PlusCircle, Scale, Settings, Users } from "lucide-react";
 import { esRutaActiva } from "@/lib/navegacion";
+import { CORREOS_COMPRAS_MX_ACTIVO } from "@/lib/funcionalidades";
 import {
   Sidebar,
   SidebarContent,
@@ -20,10 +21,18 @@ import {
 
 const LICITAAI_LOGO = "/branding/licitaai-dashboard-horizontal.png";
 
+// Ítem de menú: reposo discreto; el activo se levanta como una tarjeta con un
+// indicador de marca a la izquierda (no solo color: forma + peso + posición).
+const ITEM_CLASS =
+  "relative h-10 gap-3 rounded-lg px-3 text-[0.9375rem] font-medium text-sidebar-foreground/75 hover:bg-card/70 hover:text-sidebar-foreground data-active:bg-card data-active:font-semibold data-active:text-primary data-active:shadow-[0_1px_2px_rgb(16_40_28/0.08),0_0_0_1px_var(--sidebar-border)] [&_svg]:size-[18px] data-active:[&_svg]:text-primary before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary before:opacity-0 data-active:before:opacity-100 group-data-[collapsible=icon]:before:hidden";
+const GROUP_LABEL_CLASS =
+  "mb-1 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80";
+
 const OPERATION_ITEMS = [
-  { href: "/dashboard", label: "Resumen", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
   { href: "/licitaciones", label: "Licitaciones", icon: FileStack },
   { href: "/licitaciones/nueva", label: "Nueva licitación", icon: PlusCircle, requiereEscritura: true },
+  ...(CORREOS_COMPRAS_MX_ACTIVO ? [{ href: "/correos", label: "Correos", icon: Mail }] : []),
 ];
 
 const MANAGEMENT_ITEMS = [
@@ -55,7 +64,7 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="py-4">
+      <SidebarHeader className="px-4 pt-5 pb-4">
         <Link href="/dashboard" className="flex w-full items-center justify-center px-2">
           {logoUrl ? (
             <Image
@@ -64,7 +73,7 @@ export function AppSidebar({
               width={130}
               height={60}
               priority
-              className="h-16 w-auto object-contain group-data-[collapsible=icon]:size-9"
+              className="h-14 w-auto object-contain group-data-[collapsible=icon]:size-9"
             />
           ) : (
             <Image
@@ -74,29 +83,28 @@ export function AppSidebar({
               height={90}
               priority
               unoptimized
-              className="h-40 w-auto max-w-full object-contain group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9"
+              className="h-14 w-auto max-w-full object-contain group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9"
             />
           )}
           {/* Fallback de marca textual oculto visualmente para lectores de pantalla */}
           <span className="sr-only">{empresaNombre ?? "LicitaAI"}</span>
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-1">
         <SidebarGroup>
-          <SidebarGroupLabel className="px-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <SidebarGroupLabel className={GROUP_LABEL_CLASS}>
             Operación
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.filter((item) => item.href === "/dashboard" || item.href.startsWith("/licitaciones")).map((item) => {
+              {items.filter((item) => item.href === "/dashboard" || item.href.startsWith("/licitaciones") || item.href === "/correos").map((item) => {
                 const isActive = esRutaActiva(item.href, pathname);
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       isActive={isActive}
                       tooltip={item.label}
-                      size="lg"
-                      className="text-base [&_svg]:size-5"
+                      className={ITEM_CLASS}
                       render={<Link href={item.href}><item.icon /><span>{item.label}</span></Link>}
                     />
                   </SidebarMenuItem>
@@ -105,8 +113,8 @@ export function AppSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup className="mt-2">
-          <SidebarGroupLabel className="px-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <SidebarGroup className="mt-3">
+          <SidebarGroupLabel className={GROUP_LABEL_CLASS}>
             Gestión
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -115,7 +123,7 @@ export function AppSidebar({
                 const isActive = esRutaActiva(item.href, pathname);
                 return (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton isActive={isActive} tooltip={item.label} size="lg" className="text-base [&_svg]:size-5" render={<Link href={item.href}><item.icon /><span>{item.label}</span></Link>} />
+                    <SidebarMenuButton isActive={isActive} tooltip={item.label} className={ITEM_CLASS} render={<Link href={item.href}><item.icon /><span>{item.label}</span></Link>} />
                   </SidebarMenuItem>
                 );
               })}
@@ -124,19 +132,9 @@ export function AppSidebar({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <div className="flex justify-center group-data-[collapsible=icon]:hidden">
-          <Image
-            src={LICITAAI_LOGO}
-            alt="LicitaAI"
-            width={220}
-            height={90}
-            unoptimized
-            className="h-42 w-auto max-w-full object-contain"
-          />
-        </div>
         {mostrarAdmin && (
           <SidebarGroup className="p-0">
-            <SidebarGroupLabel className="px-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <SidebarGroupLabel className={GROUP_LABEL_CLASS}>
               Admin
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -145,8 +143,7 @@ export function AppSidebar({
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       tooltip={`Admin · ${item.label}`}
-                      size="lg"
-                      className="text-base [&_svg]:size-5"
+                      className={ITEM_CLASS}
                       render={<Link href={item.href}><item.icon /><span>{item.label}</span></Link>}
                     />
                   </SidebarMenuItem>

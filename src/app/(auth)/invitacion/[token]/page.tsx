@@ -32,8 +32,9 @@ const aceptarSchema = z.object({
 
 type AceptarForm = z.infer<typeof aceptarSchema>;
 
+// invitacion_info solo devuelve fila si la invitación está pendiente y
+// vigente; sin fila se muestra "Invitación no válida".
 interface InvitacionInfo {
-  organizacion_id: string;
   organizacion_nombre: string;
   email: string;
   rol_jerarquico: string;

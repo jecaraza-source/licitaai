@@ -14,17 +14,21 @@
 //                         como $1 y lo sube a donde sea (S3, rclone, …).
 //                         Sin esto, el backup queda solo en BACKUP_DIR.
 //   BACKUP_RETENTION_DAYS podar backups locales más viejos (default 30)
+//   BACKUP_ATTEMPTS       intentos de pg_dump ante un corte de conexión
+//                         (default 3; ver scripts/lib/backup-intentos.mjs)
 //
 //   node scripts/backup-db.mjs
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { conKeepalives, conReintentos } from "./lib/backup-intentos.mjs";
 
 const DB_URL = process.env.SUPABASE_DB_URL;
 const PASS = process.env.BACKUP_PASSPHRASE;
 const DIR = process.env.BACKUP_DIR ?? "./backups";
 const RETENCION_DIAS = Number(process.env.BACKUP_RETENTION_DAYS ?? "30");
+const INTENTOS = Math.max(1, Number(process.env.BACKUP_ATTEMPTS ?? "3") || 3);
 
 if (!DB_URL || !PASS) {
   console.error("Falta SUPABASE_DB_URL o BACKUP_PASSPHRASE.");
@@ -47,19 +51,31 @@ const destino = join(DIR, `licitaai-${sello}.sql.gz.enc`);
 
 console.log(`[backup-db] pg_dump -> gzip -> openssl -> ${destino}`);
 
-// pg_dump | gzip | openssl enc, todo en pipe (sin plano en disco).
-const res = spawnSync(
-  "bash",
-  [
-    "-c",
-    `set -o pipefail; pg_dump --no-owner --no-privileges "$SUPABASE_DB_URL" ` +
-      `| gzip -9 ` +
-      `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "${destino}"`,
-  ],
-  { stdio: ["ignore", "inherit", "inherit"], env: process.env },
+// pg_dump | gzip | openssl enc, todo en pipe (sin plano en disco). Si la
+// conexión se corta a media copia, se borra el archivo parcial y se reintenta.
+// La ruta de salida va por variable de entorno, no interpolada en el comando.
+const env = { ...process.env, SUPABASE_DB_URL: conKeepalives(DB_URL), BACKUP_DEST: destino };
+const ok = await conReintentos(
+  (n) => {
+    if (n > 1) console.log(`[backup-db] intento ${n}/${INTENTOS}`);
+    const res = spawnSync(
+      "bash",
+      [
+        "-c",
+        `set -o pipefail; pg_dump --no-owner --no-privileges "$SUPABASE_DB_URL" ` +
+          `| gzip -9 ` +
+          `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "$BACKUP_DEST"`,
+      ],
+      { stdio: ["ignore", "inherit", "inherit"], env },
+    );
+    if (res.status === 0) return true;
+    if (existsSync(destino)) unlinkSync(destino);
+    return false;
+  },
+  { intentos: INTENTOS },
 );
-if (res.status !== 0) {
-  console.error("[backup-db] pg_dump/pipe falló.");
+if (!ok) {
+  console.error(`[backup-db] pg_dump/pipe falló en los ${INTENTOS} intentos.`);
   process.exit(1);
 }
 
@@ -73,8 +89,8 @@ console.log(`[backup-db] OK — ${(bytes / 1024 / 1024).toFixed(1)} MiB cifrados
 // Verificación: descifrar + gunzip -t (no restaura, solo comprueba integridad).
 const verifica = spawnSync(
   "bash",
-  ["-c", `openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "${destino}" | gunzip -t`],
-  { stdio: ["ignore", "inherit", "inherit"], env: process.env },
+  ["-c", `openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "$BACKUP_DEST" | gunzip -t`],
+  { stdio: ["ignore", "inherit", "inherit"], env },
 );
 if (verifica.status !== 0) {
   console.error("[backup-db] la verificación de integridad del backup FALLÓ.");
@@ -84,7 +100,7 @@ console.log("[backup-db] verificación de integridad OK");
 
 if (process.env.BACKUP_UPLOAD_CMD) {
   console.log("[backup-db] subiendo…");
-  execFileSync("bash", ["-c", `${process.env.BACKUP_UPLOAD_CMD} "${destino}"`], { stdio: "inherit" });
+  execFileSync("bash", ["-c", `${process.env.BACKUP_UPLOAD_CMD} "$1"`, "backup-db", destino], { stdio: "inherit" });
   console.log("[backup-db] subida OK");
 } else {
   console.warn("[backup-db] sin BACKUP_UPLOAD_CMD — el backup queda SOLO en local. " +

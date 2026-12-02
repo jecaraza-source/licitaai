@@ -9,44 +9,49 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EstadoBadge } from "@/components/licitaciones/estado-badge";
 import { EstadoBarChart } from "@/components/dashboard/estado-bar-chart";
 import { cn } from "@/lib/utils";
-import type { DashboardStats, Licitacion } from "@/types";
+import { hrefListaPorEstado } from "@/lib/navegacion";
+import { diasParaEntrega, estadoEntrega, type TonoEntrega } from "@/lib/siguiente-paso";
+import type { DashboardStats, DashboardUrgentes, Licitacion } from "@/types";
 
 type KpiKey = "totalActivas" | "proximasAVencer" | "enPreparacion" | "enviadasEsteMes";
 type KpiColor = "emerald" | "amber" | "sky" | "violet";
 
-const KPI_LABELS: { key: KpiKey; label: string; icon: typeof Rocket; color: KpiColor }[] = [
-  { key: "totalActivas", label: "Licitaciones activas", icon: Rocket, color: "emerald" },
-  { key: "proximasAVencer", label: "Próximas a vencer (7 días)", icon: Clock, color: "amber" },
-  { key: "enPreparacion", label: "En preparación", icon: FileEdit, color: "sky" },
-  { key: "enviadasEsteMes", label: "Enviadas este mes", icon: Send, color: "violet" },
+// Cada tarjeta lleva a donde está el detalle de su número.
+const KPI_LABELS: { key: KpiKey; label: string; icon: typeof Rocket; color: KpiColor; href: string }[] = [
+  { key: "totalActivas", label: "Licitaciones activas", icon: Rocket, color: "emerald", href: "/licitaciones" },
+  { key: "proximasAVencer", label: "Próximas a vencer (7 días)", icon: Clock, color: "amber", href: "#requieren-atencion" },
+  { key: "enPreparacion", label: "En preparación", icon: FileEdit, color: "sky", href: hrefListaPorEstado("PREPARACION") },
+  { key: "enviadasEsteMes", label: "Enviadas este mes", icon: Send, color: "violet", href: hrefListaPorEstado("ENVIADA") },
 ];
+
+const TONO_ENTREGA: Record<TonoEntrega, string> = {
+  vencida: "text-destructive",
+  urgente: "text-destructive",
+  proxima: "text-amber-600 dark:text-amber-400",
+  holgada: "text-muted-foreground",
+  "sin-fecha": "text-muted-foreground",
+};
 
 // Un color por tarjeta para que se distingan de un vistazo — antes todas
 // compartían el mismo primario neutro.
 const KPI_ESTILOS: Record<KpiColor, { card: string; icon: string }> = {
   emerald: {
-    card: "bg-emerald-500/5",
-    icon: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    card: "",
+    icon: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15 dark:bg-emerald-500/15 dark:text-emerald-400",
   },
   amber: {
-    card: "bg-amber-500/5",
-    icon: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    card: "",
+    icon: "bg-amber-50 text-amber-700 ring-1 ring-amber-600/15 dark:bg-amber-500/15 dark:text-amber-400",
   },
   sky: {
-    card: "bg-sky-500/5",
-    icon: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    card: "",
+    icon: "bg-sky-50 text-sky-700 ring-1 ring-sky-600/15 dark:bg-sky-500/15 dark:text-sky-400",
   },
   violet: {
-    card: "bg-violet-500/5",
-    icon: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+    card: "",
+    icon: "bg-violet-50 text-violet-700 ring-1 ring-violet-600/15 dark:bg-violet-500/15 dark:text-violet-400",
   },
 };
-
-function diasRestantes(fecha: string | null): number | null {
-  if (!fecha) return null;
-  const diff = new Date(fecha).getTime() - Date.now();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
 
 function formatMonto(monto: number | null) {
   if (monto === null) return null;
@@ -54,7 +59,7 @@ function formatMonto(monto: number | null) {
 }
 
 function Countdown({ fecha }: { fecha: string | null }) {
-  const dias = diasRestantes(fecha);
+  const dias = diasParaEntrega(fecha, new Date());
   if (dias === null) return <span className="text-muted-foreground">Sin fecha</span>;
   if (dias < 0) return <span className="text-muted-foreground">Vencida</span>;
 
@@ -73,8 +78,10 @@ function Countdown({ fecha }: { fecha: string | null }) {
 export function DashboardContent() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recientes, setRecientes] = useState<Licitacion[] | null>(null);
+  const [urgentes, setUrgentes] = useState<DashboardUrgentes | null>(null);
   const [errorStats, setErrorStats] = useState(false);
   const [errorRecientes, setErrorRecientes] = useState(false);
+  const [errorUrgentes, setErrorUrgentes] = useState(false);
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -88,6 +95,9 @@ export function DashboardContent() {
     pedir("/api/dashboard/stats")
       .then((json) => activo && setStats(json.data))
       .catch(() => activo && setErrorStats(true));
+    pedir("/api/dashboard/urgentes")
+      .then((json) => activo && setUrgentes(json.data))
+      .catch(() => activo && setErrorUrgentes(true));
     pedir("/api/licitaciones?page=1&pageSize=5")
       .then((json) => activo && setRecientes(json.data?.data ?? []))
       .catch(() => activo && setErrorRecientes(true));
@@ -100,10 +110,11 @@ export function DashboardContent() {
   function reintentar() {
     setErrorStats(false);
     setErrorRecientes(false);
+    setErrorUrgentes(false);
     setIntento((n) => n + 1);
   }
 
-  const hayError = errorStats || errorRecientes;
+  const hayError = errorStats || errorRecientes || errorUrgentes;
 
   return (
     <div className="flex flex-col gap-6">
@@ -121,36 +132,103 @@ export function DashboardContent() {
           </Button>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {KPI_LABELS.map(({ key, label, icon: Icon, color }) => (
-          <Card key={key} size="sm" className={cn("gap-1.5", KPI_ESTILOS[color].card)}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-0.5">
-              <CardTitle className="text-[11px] leading-tight font-medium text-muted-foreground">
-                {label}
-              </CardTitle>
-              <span
-                className={cn(
-                  "flex size-5 shrink-0 items-center justify-center rounded-full",
-                  KPI_ESTILOS[color].icon,
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {KPI_LABELS.map(({ key, label, icon: Icon, color, href }) => (
+          <Link
+            key={key}
+            href={href}
+            className="group/kpi rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
+          >
+            <Card className="h-full gap-4 transition-[box-shadow,border-color] group-hover/kpi:border-primary/30 group-hover/kpi:shadow-pop">
+              <CardHeader className="flex flex-row items-start justify-between gap-3">
+                <CardTitle className="text-sm leading-snug font-medium text-muted-foreground">
+                  {label}
+                </CardTitle>
+                <span
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                    KPI_ESTILOS[color].icon,
+                  )}
+                >
+                  <Icon className="size-[18px]" />
+                </span>
+              </CardHeader>
+              <CardContent>
+                {stats ? (
+                  <p className="text-4xl leading-none font-semibold tracking-tight tabular-nums">{stats[key]}</p>
+                ) : errorStats ? (
+                  <p className="text-4xl leading-none font-semibold text-muted-foreground" aria-label="No disponible">
+                    —
+                  </p>
+                ) : (
+                  <Skeleton className="h-9 w-14" />
                 )}
-              >
-                <Icon className="size-3" />
-              </span>
-            </CardHeader>
-            <CardContent>
-              {stats ? (
-                <p className="text-lg font-bold">{stats[key]}</p>
-              ) : errorStats ? (
-                <p className="text-lg font-bold text-muted-foreground" aria-label="No disponible">
-                  —
-                </p>
-              ) : (
-                <Skeleton className="h-6 w-10" />
-              )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
+
+      <Card id="requieren-atencion" className="scroll-mt-4">
+        <CardHeader>
+          <CardTitle>Requieren atención</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Sin enviar, con entrega en los próximos 7 días o ya vencida.
+          </p>
+        </CardHeader>
+        <CardContent>
+          {urgentes === null && errorUrgentes ? (
+            <p className="text-sm text-muted-foreground">No disponible por ahora.</p>
+          ) : urgentes === null ? (
+            <div className="flex flex-col gap-3">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : urgentes.items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Todo al día: ninguna licitación sin enviar vence en los próximos 7 días ni está vencida.
+            </p>
+          ) : (
+            <>
+              <ul className="flex flex-col divide-y">
+                {urgentes.items.map((l) => {
+                  const entrega = estadoEntrega(diasParaEntrega(l.fecha_entrega_propuesta, new Date()));
+                  return (
+                    <li key={l.id}>
+                      <Link
+                        href={`/licitaciones/${l.id}`}
+                        className="-mx-3 flex flex-col gap-1 rounded-lg px-3 py-3 transition-colors hover:bg-muted/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium break-words">
+                            {l.numero_expediente} — {l.titulo}
+                          </p>
+                          <p className="text-sm break-words text-muted-foreground">{l.institucion}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 text-sm sm:flex-col sm:items-end sm:gap-1">
+                          <span className={cn("text-xs font-semibold", TONO_ENTREGA[entrega.tono])}>
+                            {entrega.etiqueta}
+                          </span>
+                          <EstadoBadge estado={l.estado_licitacion} />
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              {urgentes.total > urgentes.items.length && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  y {urgentes.total - urgentes.items.length} más.{" "}
+                  <Link href="/licitaciones" className="font-medium underline underline-offset-2">
+                    Ver todas las licitaciones
+                  </Link>
+                </p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
