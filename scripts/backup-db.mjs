@@ -14,17 +14,21 @@
 //                         como $1 y lo sube a donde sea (S3, rclone, …).
 //                         Sin esto, el backup queda solo en BACKUP_DIR.
 //   BACKUP_RETENTION_DAYS podar backups locales más viejos (default 30)
+//   BACKUP_ATTEMPTS       intentos de pg_dump ante un corte de conexión
+//                         (default 3; ver scripts/lib/backup-intentos.mjs)
 //
 //   node scripts/backup-db.mjs
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { conKeepalives, conReintentos } from "./lib/backup-intentos.mjs";
 
 const DB_URL = process.env.SUPABASE_DB_URL;
 const PASS = process.env.BACKUP_PASSPHRASE;
 const DIR = process.env.BACKUP_DIR ?? "./backups";
 const RETENCION_DIAS = Number(process.env.BACKUP_RETENTION_DAYS ?? "30");
+const INTENTOS = Math.max(1, Number(process.env.BACKUP_ATTEMPTS ?? "3") || 3);
 
 if (!DB_URL || !PASS) {
   console.error("Falta SUPABASE_DB_URL o BACKUP_PASSPHRASE.");
@@ -47,19 +51,30 @@ const destino = join(DIR, `licitaai-${sello}.sql.gz.enc`);
 
 console.log(`[backup-db] pg_dump -> gzip -> openssl -> ${destino}`);
 
-// pg_dump | gzip | openssl enc, todo en pipe (sin plano en disco).
-const res = spawnSync(
-  "bash",
-  [
-    "-c",
-    `set -o pipefail; pg_dump --no-owner --no-privileges "$SUPABASE_DB_URL" ` +
-      `| gzip -9 ` +
-      `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "${destino}"`,
-  ],
-  { stdio: ["ignore", "inherit", "inherit"], env: process.env },
+// pg_dump | gzip | openssl enc, todo en pipe (sin plano en disco). Si la
+// conexión se corta a media copia, se borra el archivo parcial y se reintenta.
+const env = { ...process.env, SUPABASE_DB_URL: conKeepalives(DB_URL) };
+const ok = await conReintentos(
+  (n) => {
+    if (n > 1) console.log(`[backup-db] intento ${n}/${INTENTOS}`);
+    const res = spawnSync(
+      "bash",
+      [
+        "-c",
+        `set -o pipefail; pg_dump --no-owner --no-privileges "$SUPABASE_DB_URL" ` +
+          `| gzip -9 ` +
+          `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "${destino}"`,
+      ],
+      { stdio: ["ignore", "inherit", "inherit"], env },
+    );
+    if (res.status === 0) return true;
+    if (existsSync(destino)) unlinkSync(destino);
+    return false;
+  },
+  { intentos: INTENTOS },
 );
-if (res.status !== 0) {
-  console.error("[backup-db] pg_dump/pipe falló.");
+if (!ok) {
+  console.error(`[backup-db] pg_dump/pipe falló en los ${INTENTOS} intentos.`);
   process.exit(1);
 }
 
