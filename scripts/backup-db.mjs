@@ -53,7 +53,8 @@ console.log(`[backup-db] pg_dump -> gzip -> openssl -> ${destino}`);
 
 // pg_dump | gzip | openssl enc, todo en pipe (sin plano en disco). Si la
 // conexión se corta a media copia, se borra el archivo parcial y se reintenta.
-const env = { ...process.env, SUPABASE_DB_URL: conKeepalives(DB_URL) };
+// La ruta de salida va por variable de entorno, no interpolada en el comando.
+const env = { ...process.env, SUPABASE_DB_URL: conKeepalives(DB_URL), BACKUP_DEST: destino };
 const ok = await conReintentos(
   (n) => {
     if (n > 1) console.log(`[backup-db] intento ${n}/${INTENTOS}`);
@@ -63,7 +64,7 @@ const ok = await conReintentos(
         "-c",
         `set -o pipefail; pg_dump --no-owner --no-privileges "$SUPABASE_DB_URL" ` +
           `| gzip -9 ` +
-          `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "${destino}"`,
+          `| openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "$BACKUP_DEST"`,
       ],
       { stdio: ["ignore", "inherit", "inherit"], env },
     );
@@ -88,8 +89,8 @@ console.log(`[backup-db] OK — ${(bytes / 1024 / 1024).toFixed(1)} MiB cifrados
 // Verificación: descifrar + gunzip -t (no restaura, solo comprueba integridad).
 const verifica = spawnSync(
   "bash",
-  ["-c", `openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "${destino}" | gunzip -t`],
-  { stdio: ["ignore", "inherit", "inherit"], env: process.env },
+  ["-c", `openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "$BACKUP_DEST" | gunzip -t`],
+  { stdio: ["ignore", "inherit", "inherit"], env },
 );
 if (verifica.status !== 0) {
   console.error("[backup-db] la verificación de integridad del backup FALLÓ.");
@@ -99,7 +100,7 @@ console.log("[backup-db] verificación de integridad OK");
 
 if (process.env.BACKUP_UPLOAD_CMD) {
   console.log("[backup-db] subiendo…");
-  execFileSync("bash", ["-c", `${process.env.BACKUP_UPLOAD_CMD} "${destino}"`], { stdio: "inherit" });
+  execFileSync("bash", ["-c", `${process.env.BACKUP_UPLOAD_CMD} "$1"`, "backup-db", destino], { stdio: "inherit" });
   console.log("[backup-db] subida OK");
 } else {
   console.warn("[backup-db] sin BACKUP_UPLOAD_CMD — el backup queda SOLO en local. " +
