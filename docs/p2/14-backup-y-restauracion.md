@@ -135,3 +135,12 @@ persona, no el repositorio.
 
 Mientras falten los secretos del paso 4 el job **falla a propósito**: un respaldo que
 no corre debe verse rojo.
+
+**Cortes de conexión (2026-12-02).** La corrida programada del 1 dic (hora CDMX)
+falló con `SSL connection has been closed unexpectedly` a media copia de
+`referencia_legal_chunks`: la conexión entre el runner y el pooler se cortó (los logs
+de Supavisor lo registran como *Client socket closed while state was busy*), con el
+mismo código que pasó los días anteriores. Desde entonces `scripts/backup-db.mjs`
+agrega keepalives TCP a la cadena de conexión y reintenta `pg_dump` hasta 3 veces
+(`BACKUP_ATTEMPTS`), borrando el archivo parcial entre intentos; el job tiene
+`timeout-minutes: 30`. Si fallan los 3 intentos el job sigue saliendo en rojo.
