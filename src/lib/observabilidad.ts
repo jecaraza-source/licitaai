@@ -98,3 +98,22 @@ export function sentryBeforeSend(evento: Record<string, unknown>): Record<string
 
 export const SENTRY_ENV =
   process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development";
+
+/** Qué datos recopila Sentry por su cuenta. Desde @sentry/nextjs 11,
+ * `sendDefaultPii` ya no existe y, si no se configura nada, el SDK recopila
+ * usuario, cookies, headers, cuerpos de request y variables locales. Aquí se
+ * apaga todo eso para conservar lo que antes daba `sendDefaultPii: false`.
+ * Lo que sí se envía (mensaje, stack, tags) sigue pasando por `sentryBeforeSend`. */
+export const SENTRY_DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+};
