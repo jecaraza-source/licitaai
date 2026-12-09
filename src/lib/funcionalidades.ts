@@ -3,8 +3,9 @@
 
 /**
  * Bandeja de correos de Compras MX (`/correos` y la tarjeta en Seguimiento).
- * En pausa desde 2026-11-09: Compras MX ya filtra lo que envía a cada
- * proveedor y la recepción (dominio `entrada.licitaai.mx` en Resend) nunca se
- * configuró. El webhook y la tabla siguen en el código, sin uso.
+ * Estuvo en pausa del 2026-11-09 al 2026-12-08. Se reactivó al configurar la
+ * recepción en Resend (subdominio `entrada.licitaai.mx`, webhook
+ * `email.received`) y las variables `CORREO_ENTRADA_DOMINIO` y
+ * `RESEND_WEBHOOK_SECRET` en Vercel. Ver docs/correos-compras-mx.md.
  */
-export const CORREOS_COMPRAS_MX_ACTIVO = false;
+export const CORREOS_COMPRAS_MX_ACTIVO = true;
