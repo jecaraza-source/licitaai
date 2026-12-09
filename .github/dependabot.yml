@@ -7,6 +7,11 @@ updates:
       day: monday
     open-pull-requests-limit: 10
     groups:
+      # Los paquetes de tiptap fijan la versión exacta de @tiptap/core entre
+      # sí; si suben por separado quedan dos copias del core y el editor deja
+      # de compilar (pasó con starter-kit 3.35.1). Van juntos y primero.
+      tiptap:
+        patterns: ["@tiptap/*"]
       # Agrupa parches/minors no relacionados en un solo PR para reducir ruido.
       dev-minor-patch:
         dependency-type: development
