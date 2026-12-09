@@ -37,6 +37,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // exceljs se carga con require() de Node en el servidor en vez de
+  // empaquetarse. Al prerenderizar los componentes cliente que lo importan,
+  // Turbopack seguía su entrada de Node hasta unzipper 0.12, que tiene un
+  // require opcional de '@aws-sdk/client-s3' (no instalado) y rompía el
+  // build. En el navegador se sigue usando su bundle precompilado.
+  serverExternalPackages: ["exceljs"],
   images: {
     remotePatterns: [
       {
