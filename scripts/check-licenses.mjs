@@ -25,6 +25,11 @@ const EXCEPCIONES = [
   // source-available y se convierte en MIT a los 2 años; uso interno
   // permitido.
   "@sentry/cli",
+  // Sucesor de @sentry/cli que trae @sentry/bundler-plugins desde Sentry 11
+  // (también build-time). FSL-1.1-Apache-2.0, misma familia: pasa a
+  // Apache-2.0 a los 2 años. npm sbom no reconoce el identificador y lo
+  // reporta sin licencia.
+  "sentry@",
   // Paquetes de substack (~2012) sin campo SPDX pero MIT de facto
   // (declarado en su README/history). Transitivos, sin reemplazo directo.
   "buffers@",
