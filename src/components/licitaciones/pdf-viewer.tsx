@@ -45,7 +45,8 @@ export function PdfViewer({
         }
       }}
     >
-      <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col">
+      {/* sm:/lg: porque DialogContent trae sm:max-w-sm, que un max-w-4xl sin variante no anula. */}
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-[calc(100%-2rem)] lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="truncate">{nombre}</DialogTitle>
         </DialogHeader>
@@ -99,9 +100,10 @@ export function PdfViewer({
                   No se pudo cargar el documento.
                 </p>
               }
-              className="flex justify-center py-4"
+              className="flex py-4"
             >
-              <Page pageNumber={page} scale={scale} />
+              {/* mx-auto centra si cabe y, con zoom, deja el borde izquierdo alcanzable con scroll (justify-center lo cortaba). */}
+              <Page pageNumber={page} scale={scale} className="mx-auto" />
             </Document>
           )}
         </div>
