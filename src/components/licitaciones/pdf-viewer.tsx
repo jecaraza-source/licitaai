@@ -89,6 +89,9 @@ export function PdfViewer({
           {url && (
             <Document
               file={url}
+              // react-pdf 11 usa Suspense por defecto; lo apagamos para seguir
+              // mostrando nuestros mensajes de "loading" y "error".
+              suspense={false}
               onLoadSuccess={({ numPages: n }) => setNumPages(n)}
               loading={<p className="p-8 text-center text-sm text-muted-foreground">Cargando PDF…</p>}
               error={
