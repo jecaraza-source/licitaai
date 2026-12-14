@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PALABRAS_CLAVE, limpiarPalabrasClave } from "@/lib/correos-empresas";
 
 // P1.1 — antes de este schema, empresa-perfil POST/PUT no validaban NI UN
 // SOLO campo (el body se leía con `body.campo ?? null`, sin typeof/shape
@@ -50,6 +51,13 @@ export const empresaPerfilSchema = z.object({
     .optional()
     .or(z.literal("").transform(() => null)),
   objeto_social: textoNullable,
+  // Palabras clave para asignar avisos de Compras MX a esta empresa; vacío =
+  // se usan las del objeto social. Se limpian (sin vacías ni repetidas).
+  palabras_clave_compras: z
+    .array(z.string().max(80))
+    .max(MAX_PALABRAS_CLAVE * 2)
+    .transform((v) => limpiarPalabrasClave(v))
+    .optional(),
   acta_escritura_numero: textoNullable,
   acta_escritura_fecha: textoNullable,
   acta_notario: textoNullable,
