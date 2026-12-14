@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { extraerColoresDominantes } from "@/lib/color-extraction";
+import { limpiarPalabrasClave } from "@/lib/correos-empresas";
 import type { DocumentoCorporativo, EmpresaPerfil } from "@/types";
 
 // Claves de FormState que la IA puede prellenar desde documentos
@@ -41,6 +42,8 @@ export type FormState = {
   color_primario: string | null;
   color_secundario: string | null;
   objeto_social: string;
+  /** Palabras clave para asignar avisos de Compras MX, separadas por comas. */
+  palabras_clave_compras: string;
   acta_escritura_numero: string;
   acta_escritura_fecha: string;
   acta_notario: string;
@@ -86,6 +89,7 @@ const EMPTY: FormState = {
   color_primario: null,
   color_secundario: null,
   objeto_social: "",
+  palabras_clave_compras: "",
   acta_escritura_numero: "",
   acta_escritura_fecha: "",
   acta_notario: "",
@@ -131,6 +135,7 @@ function empresaToForm(data: EmpresaPerfil): FormState {
     color_primario: data.color_primario,
     color_secundario: data.color_secundario,
     objeto_social: data.objeto_social ?? "",
+    palabras_clave_compras: (data.palabras_clave_compras ?? []).join(", "),
     acta_escritura_numero: data.acta_escritura_numero ?? "",
     acta_escritura_fecha: data.acta_escritura_fecha ?? "",
     acta_notario: data.acta_notario ?? "",
@@ -268,6 +273,7 @@ export function useEmpresaPerfilForm() {
     const payload = {
       ...form,
       experiencia_anos: form.experiencia_anos ? Number(form.experiencia_anos) : null,
+      palabras_clave_compras: limpiarPalabrasClave(form.palabras_clave_compras),
       acta_escritura_fecha: form.acta_escritura_fecha || null,
       representante_legal_escritura_fecha: form.representante_legal_escritura_fecha || null,
       garantia_tecnica_meses: form.garantia_tecnica_meses ? Number(form.garantia_tecnica_meses) : null,

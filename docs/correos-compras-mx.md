@@ -53,3 +53,40 @@ Los archivos adjuntos no se guardan; el correo muestra sus nombres.
   reconocido"; no se bloquean, porque Compras MX puede cambiar de dominio.
 - Solo se guarda texto: el HTML del remitente nunca se almacena ni se
   muestra.
+
+## Asignación de avisos a cada empresa
+
+Una organización puede tener varias empresas (`empresa_perfil`) y una sola
+dirección de entrada. Cada aviso se asigna a la empresa o empresas cuyo giro
+coincide, para poder filtrar la bandeja por empresa.
+
+- **Criterio por empresa** (`src/lib/correos-empresas.ts`): si la empresa tiene
+  `palabras_clave_compras`, se usan ésas. Si no, se derivan del objeto social y
+  del giro, quitando palabras vacías, fórmulas legales del acta ("compraventa",
+  "arrendamiento", "importación"…) y palabras propias de los avisos de Compras
+  MX. Las palabras se comparan por raíz (sin acentos, plurales ni sufijos
+  comunes). Una empresa sin objeto social, giro ni palabras clave no recibe
+  avisos y la bandeja lo avisa.
+- **Regla**: un aviso coincide con una empresa si uno de sus términos aparece en
+  el asunto, o si dos términos distintos aparecen en el texto
+  (`UMBRAL_TERMINOS`). El puntaje cuenta doble lo que aparece en el asunto.
+- **Dónde se guarda**: tabla derivada `correos_compras_mx_empresas` (migración
+  `20261214190000_correos_compras_mx_empresas.sql`), con RLS por organización y
+  un trigger que impide ligar un correo con una empresa de otra organización.
+  El correo recibido no se modifica.
+- **Cuándo se calcula**: el webhook clasifica cada correo al guardarlo, y al
+  crear o editar una empresa se reclasifican los 1000 correos más recientes de
+  la organización. Si la clasificación falla, el correo o el perfil se guardan
+  igual.
+- **Bandeja**: filtro "Empresa" (todas, una empresa o "Sin empresa") que también
+  ajusta los conteos por estado; cada aviso muestra con qué empresa coincide y,
+  en el detalle, los términos que coincidieron.
+
+**Calibración pendiente.** Aún no llegan avisos reales de Compras MX. Cuando
+lleguen, revisar si el pie de página de los avisos genera coincidencias falsas y
+ajustar el umbral o la lista de palabras vacías. Un objeto social muy amplio
+coincide con muchos avisos: para acotarlo, captura palabras clave propias.
+
+**Fase 2 (IA, no implementada).** Para los avisos que queden "Sin empresa" o con
+varias empresas, pedir a Claude que elija con el objeto social completo, con el
+registro de uso de IA de siempre. Conviene hacerlo con avisos reales a la vista.

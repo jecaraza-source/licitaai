@@ -880,6 +880,55 @@ export type Database = {
           },
         ]
       }
+      correos_compras_mx_empresas: {
+        Row: {
+          calculado_en: string
+          coincidencias: string[]
+          correo_id: string
+          empresa_perfil_id: string
+          organization_id: string
+          puntaje: number
+        }
+        Insert: {
+          calculado_en?: string
+          coincidencias?: string[]
+          correo_id: string
+          empresa_perfil_id: string
+          organization_id: string
+          puntaje: number
+        }
+        Update: {
+          calculado_en?: string
+          coincidencias?: string[]
+          correo_id?: string
+          empresa_perfil_id?: string
+          organization_id?: string
+          puntaje?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correos_compras_mx_empresas_correo_id_fkey"
+            columns: ["correo_id"]
+            isOneToOne: false
+            referencedRelation: "correos_compras_mx"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "correos_compras_mx_empresas_empresa_perfil_id_fkey"
+            columns: ["empresa_perfil_id"]
+            isOneToOne: false
+            referencedRelation: "empresa_perfil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "correos_compras_mx_empresas_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       data_retention_policy: {
         Row: {
           activo: boolean
@@ -1182,6 +1231,7 @@ export type Database = {
           normas_oficiales_detalle: string | null
           objeto_social: string | null
           organization_id: string
+          palabras_clave_compras: string[]
           personal_tecnico_json: NonNullable<Json>
           razon_social: string | null
           representante_legal_escritura_fecha: string | null
@@ -1227,6 +1277,7 @@ export type Database = {
           normas_oficiales_detalle?: string | null
           objeto_social?: string | null
           organization_id: string
+          palabras_clave_compras?: string[]
           personal_tecnico_json?: NonNullable<Json>
           razon_social?: string | null
           representante_legal_escritura_fecha?: string | null
@@ -1272,6 +1323,7 @@ export type Database = {
           normas_oficiales_detalle?: string | null
           objeto_social?: string | null
           organization_id?: string
+          palabras_clave_compras?: string[]
           personal_tecnico_json?: NonNullable<Json>
           razon_social?: string | null
           representante_legal_escritura_fecha?: string | null

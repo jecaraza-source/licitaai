@@ -381,6 +381,8 @@ export interface EmpresaPerfil {
   color_secundario: string | null;
   documentos_no_aplican: string[];
   objeto_social: string | null;
+  /** Palabras clave propias para asignar avisos de Compras MX (si está vacío se usa el objeto social). */
+  palabras_clave_compras?: string[] | null;
   acta_escritura_numero: string | null;
   acta_escritura_fecha: string | null;
   acta_notario: string | null;

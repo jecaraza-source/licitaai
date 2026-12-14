@@ -8,6 +8,8 @@ import {
   sugerirLicitacion,
   textoPlano,
 } from "@/lib/correos-compras-mx";
+import { clasificarCorreos } from "@/lib/clasificar-correos";
+import type { Database, Json } from "@/lib/supabase/database.types";
 
 // Webhook del proveedor de correo entrante (Resend, evento `email.received`).
 // Cada empresa tiene una dirección propia en el subdominio de entrada
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
   // nuestro: se responde 200 para que el proveedor no lo reintente.
   if (!alias) return ok({ ignorado: "sin_alias" });
 
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const supabase = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
   const { data: org } = await supabase.from("organizations").select("id").eq("alias_correo", alias).maybeSingle();
   if (!org) return ok({ ignorado: "alias_desconocido" });
@@ -85,25 +87,38 @@ export async function POST(request: NextRequest) {
     .eq("organization_id", org.id)
     .limit(5000);
 
-  const { error } = await supabase.from("correos_compras_mx").insert({
-    organization_id: org.id,
-    resend_email_id: datos.email_id,
-    message_id: correo.message_id ?? datos.message_id ?? null,
-    de: (correo.from ?? datos.from).slice(0, 500),
-    para: correo.to ?? datos.to ?? [],
-    asunto,
-    cuerpo_texto: cuerpo,
-    adjuntos: resumirAdjuntos(correo.attachments),
-    remitente_reconocido: esRemitenteGubernamental(correo.from ?? datos.from),
-    recibido_en: correo.created_at ?? datos.created_at ?? new Date().toISOString(),
-    sugerencia_licitacion_id: sugerirLicitacion(asunto, cuerpo, licitaciones ?? []),
-  });
+  const { data: guardado, error } = await supabase
+    .from("correos_compras_mx")
+    .insert({
+      organization_id: org.id,
+      resend_email_id: datos.email_id,
+      message_id: correo.message_id ?? datos.message_id ?? null,
+      de: (correo.from ?? datos.from).slice(0, 500),
+      para: correo.to ?? datos.to ?? [],
+      asunto,
+      cuerpo_texto: cuerpo,
+      adjuntos: resumirAdjuntos(correo.attachments) as unknown as NonNullable<Json>,
+      remitente_reconocido: esRemitenteGubernamental(correo.from ?? datos.from),
+      recibido_en: correo.created_at ?? datos.created_at ?? new Date().toISOString(),
+      sugerencia_licitacion_id: sugerirLicitacion(asunto, cuerpo, licitaciones ?? []),
+    })
+    .select("id")
+    .single();
 
   if (error) {
     // 23505: otro reintento lo guardó entre la comprobación y el insert.
     if (error.code === "23505") return ok({ duplicado: true });
     console.error("[correo-entrante] no se pudo guardar el correo", error.code);
     return NextResponse.json({ error: "No se pudo guardar el correo" }, { status: 500 });
+  }
+
+  // A qué empresa(s) de la organización corresponde, por su objeto social.
+  // Si falla no se reintenta el webhook (el correo ya quedó guardado): se
+  // recalcula la próxima vez que se guarde el perfil de una empresa.
+  try {
+    await clasificarCorreos(supabase, org.id, { correoIds: [guardado.id] });
+  } catch {
+    console.error("[correo-entrante] no se pudo clasificar el correo por empresa", guardado.id);
   }
 
   return ok();

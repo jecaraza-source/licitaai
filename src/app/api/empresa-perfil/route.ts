@@ -1,5 +1,6 @@
 import { apiRoute, ApiError, requireWriteRole } from "@/lib/api";
 import { empresaPerfilSchema } from "@/lib/validations/empresa-perfil";
+import { reclasificarTrasGuardarEmpresa } from "@/lib/clasificar-correos";
 
 export const GET = apiRoute({}, async ({ ctx }) => {
   const { data: perfil } = await ctx.supabase
@@ -35,6 +36,7 @@ export const POST = apiRoute({ bodySchema: empresaPerfilSchema }, async ({ ctx, 
   // comportamiento "best effort" que el código original (no revisaba el
   // error de este update).
   await ctx.supabase.from("users").update({ empresa_perfil_id: data.id }).eq("id", ctx.userId);
+  await reclasificarTrasGuardarEmpresa(ctx.supabase, ctx.organizationId);
 
   return { data };
 });

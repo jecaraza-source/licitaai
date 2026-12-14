@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiRoute, ApiError, requireWriteRole } from "@/lib/api";
 import { empresaPerfilSchema } from "@/lib/validations/empresa-perfil";
+import { reclasificarTrasGuardarEmpresa } from "@/lib/clasificar-correos";
 import { TIPOS_DOCUMENTO_CORPORATIVO } from "@/lib/documentos-corporativos";
 
 const paramsSchema = z.object({ id: z.string().uuid("id debe ser un UUID válido") });
@@ -53,5 +54,6 @@ export const PUT = apiRoute({ paramsSchema, bodySchema: empresaPerfilSchema }, a
     .single();
 
   if (error) throw ApiError.notFound("Perfil de empresa no encontrado");
+  await reclasificarTrasGuardarEmpresa(ctx.supabase, data.organization_id);
   return { data };
 });
