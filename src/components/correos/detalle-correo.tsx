@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Paperclip, TriangleAlert } from "lucide-react";
+import { Building2, Paperclip, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -150,6 +150,23 @@ export function DetalleCorreo({
                   El remitente no es un dominio gubernamental (.gob.mx). Verifica que el correo sea legítimo
                   antes de actuar con lo que dice.
                 </p>
+              </div>
+            )}
+
+            {correo.empresas.length > 0 && (
+              <div className="text-sm">
+                <p className="mb-1 flex items-center gap-1.5 font-medium">
+                  <Building2 className="size-3.5" aria-hidden="true" />
+                  Coincide con
+                </p>
+                <ul className="flex flex-col gap-0.5 text-muted-foreground">
+                  {correo.empresas.map((e) => (
+                    <li key={e.id}>
+                      <span className="font-medium text-foreground">{e.razon_social}</span> ·{" "}
+                      {e.coincidencias.join(", ")}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

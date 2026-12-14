@@ -1,19 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, Inbox, Paperclip } from "lucide-react";
+import { Building2, Copy, Inbox, Paperclip } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ErrorCarga } from "@/components/layout/error-carga";
 import { DetalleCorreo } from "@/components/correos/detalle-correo";
 import { cn } from "@/lib/utils";
 import {
   ESTADOS_CORREO,
   ETIQUETAS_ESTADO_CORREO,
+  SIN_EMPRESA,
   type BandejaCorreos,
   type EstadoCorreo,
 } from "@/lib/correos-compras-mx";
+
+/** Valor del filtro de empresa que muestra todos los correos. */
+const TODAS = "todas";
 
 const PAGINA = 25;
 
@@ -32,10 +38,12 @@ export function BandejaCorreosContent({ puedeEscribir }: { puedeEscribir: boolea
   const [error, setError] = useState(false);
   const [intento, setIntento] = useState(0);
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [empresa, setEmpresa] = useState<string>(TODAS);
 
   useEffect(() => {
     let activo = true;
-    fetch(`/api/correos?estado=${estado}&page=${pagina}&pageSize=${PAGINA}`)
+    const filtro = empresa === TODAS ? "" : `&empresa=${encodeURIComponent(empresa)}`;
+    fetch(`/api/correos?estado=${estado}&page=${pagina}&pageSize=${PAGINA}${filtro}`)
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status));
         return res.json();
@@ -49,10 +57,15 @@ export function BandejaCorreosContent({ puedeEscribir }: { puedeEscribir: boolea
     return () => {
       activo = false;
     };
-  }, [estado, pagina, intento]);
+  }, [estado, pagina, intento, empresa]);
 
   function cambiarEstado(nuevo: EstadoCorreo) {
     setEstado(nuevo);
+    setPagina(1);
+  }
+
+  function cambiarEmpresa(nueva: string | null) {
+    setEmpresa(nueva ?? TODAS);
     setPagina(1);
   }
 
@@ -66,6 +79,12 @@ export function BandejaCorreosContent({ puedeEscribir }: { puedeEscribir: boolea
   }
 
   const totalPaginas = bandeja ? Math.max(1, Math.ceil(bandeja.total / PAGINA)) : 1;
+  const empresas = bandeja?.empresas ?? [];
+  const sinCriterio = empresas.filter((e) => e.criterio === "SIN_CRITERIO");
+  const nombreFiltro = (valor: string | null) =>
+    valor === SIN_EMPRESA
+      ? "Sin empresa"
+      : empresas.find((e) => e.id === valor)?.razon_social ?? "Todas las empresas";
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,26 +113,63 @@ export function BandejaCorreosContent({ puedeEscribir }: { puedeEscribir: boolea
         </section>
       )}
 
-      <div role="group" aria-label="Estado de los correos" className="flex flex-wrap gap-1.5">
-        {ESTADOS_CORREO.map((e) => (
-          <button
-            key={e}
-            type="button"
-            aria-pressed={estado === e}
-            onClick={() => cambiarEstado(e)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              estado === e ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {ETIQUETAS_ESTADO_CORREO[e]}
-            {bandeja && (
-              <span className="ml-1.5 tabular-nums" aria-label={`${bandeja.conteos[e]} correos`}>
-                {bandeja.conteos[e]}
-              </span>
-            )}
-          </button>
-        ))}
+      {sinCriterio.length > 0 && (
+        <section
+          aria-label="Empresas sin objeto social"
+          className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+        >
+          <Building2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            {sinCriterio.length === 1 ? "Esta empresa no tiene" : "Estas empresas no tienen"} objeto social ni
+            palabras clave, así que ningún aviso se les asigna:{" "}
+            <span className="font-medium">{sinCriterio.map((e) => e.razon_social).join(", ")}</span>. Complétalo en{" "}
+            <Link href="/configuracion" className="font-medium underline underline-offset-2">
+              Configuración
+            </Link>
+            .
+          </p>
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Estado de los correos" className="flex flex-wrap gap-1.5">
+          {ESTADOS_CORREO.map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={estado === e}
+              onClick={() => cambiarEstado(e)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                estado === e ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {ETIQUETAS_ESTADO_CORREO[e]}
+              {bandeja && (
+                <span className="ml-1.5 tabular-nums" aria-label={`${bandeja.conteos[e]} correos`}>
+                  {bandeja.conteos[e]}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {empresas.length > 0 && (
+          <Select value={empresa} onValueChange={cambiarEmpresa}>
+            <SelectTrigger size="sm" className="w-60" aria-label="Filtrar por empresa">
+              <SelectValue>{(valor: string | null) => nombreFiltro(valor)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODAS}>Todas las empresas</SelectItem>
+              {empresas.map((e) => (
+                <SelectItem key={e.id} value={e.id}>
+                  {e.razon_social}
+                </SelectItem>
+              ))}
+              <SelectItem value={SIN_EMPRESA}>Sin empresa</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {error && (
@@ -172,6 +228,16 @@ export function BandejaCorreosContent({ puedeEscribir }: { puedeEscribir: boolea
                       Remitente no reconocido
                     </span>
                   )}
+                  {c.empresas.map((e) => (
+                    <span
+                      key={e.id}
+                      title={`Coincide en: ${e.coincidencias.join(", ")}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium"
+                    >
+                      <Building2 className="size-3" aria-hidden="true" />
+                      {e.razon_social}
+                    </span>
+                  ))}
                   {c.estado === "PENDIENTE" && c.sugerencia && (
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                       Parece de {c.sugerencia.numero_expediente}

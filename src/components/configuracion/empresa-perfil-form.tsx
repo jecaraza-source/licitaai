@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { EmpresaPerfilFormState } from "@/hooks/use-empresa-perfil-form";
+import { palabrasClaveDeObjeto } from "@/lib/correos-empresas";
 
 const NUEVA = "__nueva__";
 
@@ -311,6 +312,27 @@ export function EmpresaPerfilForm({
                 aria-invalid={camposSinExtraer.has("objeto_social")}
                 onChange={(e) => setCampo("objeto_social", e.target.value)}
               />
+            </div>
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label htmlFor="palabras_clave_compras">Palabras clave para avisos de Compras MX</Label>
+              <Input
+                id="palabras_clave_compras"
+                value={form.palabras_clave_compras}
+                placeholder="Ej. software, consultoría, equipo de cómputo"
+                aria-describedby="palabras_clave_compras_ayuda"
+                onChange={(e) => setCampo("palabras_clave_compras", e.target.value)}
+              />
+              <p id="palabras_clave_compras_ayuda" className="text-xs text-muted-foreground">
+                Separadas por comas. Un aviso se asigna a esta empresa si las menciona.{" "}
+                {form.palabras_clave_compras.trim()
+                  ? "Se usan en lugar del objeto social."
+                  : (() => {
+                      const derivadas = palabrasClaveDeObjeto(form.objeto_social, form.giro);
+                      return derivadas.length > 0
+                        ? `Si lo dejas vacío se usan las del objeto social y el giro: ${derivadas.slice(0, 12).join(", ")}${derivadas.length > 12 ? "…" : ""}.`
+                        : "Sin objeto social, giro ni palabras clave, ningún aviso se asigna a esta empresa.";
+                    })()}
+              </p>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="acta_escritura_numero">Escritura pública número</Label>

@@ -142,6 +142,24 @@ export interface LicitacionDeCorreo {
   titulo: string;
 }
 
+/** Empresa de la organización con la que coincide un correo (por objeto social o palabras clave). */
+export interface EmpresaDeCorreo {
+  id: string;
+  razon_social: string;
+  puntaje: number;
+  coincidencias: string[];
+}
+
+/** Empresa para el filtro de la bandeja y con qué criterio se le asignan avisos. */
+export interface EmpresaFiltroCorreos {
+  id: string;
+  razon_social: string;
+  criterio: "PALABRAS_CLAVE" | "OBJETO_SOCIAL" | "SIN_CRITERIO";
+}
+
+/** Valor del filtro para los correos que no coinciden con ninguna empresa. */
+export const SIN_EMPRESA = "ninguna";
+
 export interface CorreoResumen {
   id: string;
   de: string;
@@ -152,6 +170,8 @@ export interface CorreoResumen {
   adjuntos: AdjuntoCorreo[];
   licitacion: LicitacionDeCorreo | null;
   sugerencia: LicitacionDeCorreo | null;
+  /** Empresas con las que coincide, de mayor a menor puntaje. */
+  empresas: EmpresaDeCorreo[];
 }
 
 export interface CorreoDetalle extends CorreoResumen {
@@ -165,4 +185,6 @@ export interface BandejaCorreos {
   conteos: Record<EstadoCorreo, number>;
   /** Dirección de entrada de la empresa; null si la recepción aún no está activada. */
   direccion: string | null;
+  /** Empresas de la organización, para filtrar la bandeja. */
+  empresas: EmpresaFiltroCorreos[];
 }
